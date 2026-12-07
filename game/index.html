@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Lighthouse — a point and click game</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05081a; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #f3ead2; }
+  #stage { position: fixed; inset: 0; margin: auto; width: min(100vw, 160vh); aspect-ratio: 1280 / 800; max-height: 100vh; overflow: hidden; background: #0a1230; }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .overlay { position: absolute; left: 0; right: 0; z-index: 5; }
+
+  /* Top bar */
+  #topbar { top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 18px; background: linear-gradient(to bottom, rgba(4,7,20,.78), rgba(4,7,20,0)); pointer-events: none; }
+  #topbar h1 { margin: 0; font-size: 26px; letter-spacing: 3px; color: #ffe9b0; text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+  #topbar p { margin: 2px 0 0; font-size: 13px; font-style: italic; color: #b9c4de; }
+  #top-right { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+  #stats { font-size: 14px; color: #ffe9b0; background: rgba(4,7,20,.55); border: 1px solid rgba(255,233,176,.35); border-radius: 999px; padding: 6px 12px; }
+  .tbtn { font-family: inherit; font-size: 14px; color: #ffe9b0; background: rgba(4,7,20,.55); border: 1px solid rgba(255,233,176,.35); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  .tbtn:hover { background: rgba(255,233,176,.18); }
+
+  /* Dialogue box */
+  #dialogue { bottom: 76px; left: 24px; right: 24px; display: flex; gap: 14px; align-items: center; background: rgba(5,9,26,.82); border: 1px solid rgba(255,233,176,.4); border-radius: 14px; padding: 10px 16px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  #portrait { flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%; border: 2px solid #e9b93b; overflow: hidden; background: #16224d; }
+  #dialogue-name { font-size: 12px; letter-spacing: 2px; color: #e9b93b; margin: 0 0 2px; }
+  #dialogue-line { margin: 0; font-size: 18px; line-height: 1.35; color: #f7efdb; }
+  #dialogue-line.flash { animation: lineflash .5s ease; }
+  @keyframes lineflash { 0% { opacity: .25; } 100% { opacity: 1; } }
+
+  /* Inventory strip */
+  #inventory { bottom: 0; display: flex; gap: 10px; align-items: center; padding: 10px 18px; background: rgba(4,7,20,.88); border-top: 1px solid rgba(255,233,176,.25); }
+  #inventory .inv-label { font-size: 12px; letter-spacing: 3px; color: #b9c4de; margin-right: 4px; }
+  .slot { display: flex; gap: 8px; align-items: center; border: 1px dashed rgba(185,196,222,.4); border-radius: 10px; padding: 5px 12px 5px 8px; font-size: 14px; color: #8d97b5; cursor: default; min-width: 118px; }
+  .slot.have { border: 1px solid rgba(255,233,176,.55); color: #ffe9b0; background: rgba(255,233,176,.08); cursor: pointer; }
+  .slot.have:hover { background: rgba(255,233,176,.18); }
+  .slot.have .empty { display: none; }
+  .slot svg { width: 26px; height: 26px; flex: 0 0 auto; }
+  .slot .empty { font-style: italic; }
+
+  /* Win banner */
+  #win-banner { position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: rgba(4,7,20,.45); }
+  #win-banner.show { display: flex; }
+  #win-card { text-align: center; background: rgba(5,9,26,.92); border: 1px solid #e9b93b; border-radius: 18px; padding: 30px 44px; box-shadow: 0 12px 50px rgba(0,0,0,.6); }
+  #win-card h2 { margin: 0 0 8px; font-size: 34px; letter-spacing: 3px; color: #ffe9b0; }
+  #win-card p { margin: 0 0 6px; font-size: 16px; color: #d7def0; }
+  #win-stats { color: #e9b93b !important; }
+  #play-again-btn { margin-top: 14px; font-family: inherit; font-size: 16px; letter-spacing: 1px; color: #1a1206; background: #e9b93b; border: none; border-radius: 999px; padding: 10px 26px; cursor: pointer; }
+  #play-again-btn:hover { background: #ffd97a; }
+
+  /* Scene animation */
+  .star { fill: #cfe0ff; animation: twinkle 3.2s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .25; } to { opacity: 1; } }
+  .rain-drop { stroke: rgba(174, 196, 235, .45); stroke-width: 1.4; animation: rainfall linear infinite; }
+  @keyframes rainfall { from { transform: translateY(-50px); } to { transform: translateY(860px); } }
+  .cloud { animation: drift 46s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateX(-24px); } to { transform: translateX(30px); } }
+  .wave { animation: bob 5s ease-in-out infinite alternate; }
+  @keyframes bob { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+  .smoke { animation: rise 5s ease-in infinite; opacity: 0; }
+  @keyframes rise { 0% { transform: translateY(0); opacity: .55; } 100% { transform: translateY(-70px); opacity: 0; } }
+  #wren { animation: sway 4s ease-in-out infinite alternate; transform-origin: 600px 640px; }
+  @keyframes sway { from { transform: rotate(-.8deg); } to { transform: rotate(.8deg); } }
+  #ship { animation: shipbob 3.4s ease-in-out infinite alternate; }
+  @keyframes shipbob { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(5px) rotate(1.4deg); } }
+  .lamp-glow { opacity: 0; transition: opacity .8s ease; }
+  #stage.lit .lamp-glow { opacity: 1; }
+  #beam { opacity: 0; transition: opacity 1s ease; transform-origin: 910px 158px; }
+  #stage.lit #beam { opacity: 1; animation: sweep 14s ease-in-out infinite alternate; }
+  @keyframes sweep { from { transform: rotate(-16deg); } to { transform: rotate(14deg); } }
+  .lamp-lens { fill: #2c3550; transition: fill .5s ease; }
+  #stage.lit .lamp-lens { fill: #fff3c4; }
+  .ship-light { fill: #ff5a4e; }
+  #stage.lit .ship-light { fill: #7dff9a; }
+  #chest-glow { opacity: 0; transition: opacity .5s ease; }
+  #stage.chest-open #chest-glow { opacity: 1; }
+  #chest-lid { transition: transform .6s ease; transform-origin: 450px 570px; }
+  #stage.chest-open #chest-lid { transform: rotate(-108deg); }
+  #chest-wick { opacity: 0; transition: opacity .5s ease .3s; }
+  #stage.chest-open #chest-wick { opacity: 1; }
+  #stage.chest-open.wick-in #chest-wick { opacity: 0; }
+  #hook-key { transition: opacity .3s ease; }
+  #stage.has-key #hook-key { opacity: 0; }
+  #lamp-wick { opacity: 0; }
+  #stage.wick-in #lamp-wick, #stage.oil-in #lamp-wick { opacity: 1; }
+  #lamp-oil { opacity: 0; }
+  #stage.oil-in #lamp-oil { opacity: 1; }
+
+  /* Hotspots */
+  .hotspot { cursor: pointer; }
+  .hotspot .ring { fill: rgba(255, 217, 122, .07); stroke: #ffd97a; stroke-width: 3; animation: pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes pulse { 0%, 100% { opacity: .95; transform: scale(1); } 50% { opacity: .45; transform: scale(1.16); } }
+  .hotspot:hover .ring { stroke: #fff3c4; stroke-width: 4; }
+  .hotspot:focus { outline: none; }
+  .hotspot:focus-visible .ring { stroke: #ffffff; stroke-width: 4; }
+  .tag text { font-family: Georgia, serif; font-size: 15px; letter-spacing: .5px; fill: #fff7e0; paint-order: stroke; stroke: rgba(3,6,18,.75); stroke-width: 4px; }
+  .tag rect { fill: rgba(4,7,20,.72); stroke: rgba(255,217,122,.6); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="scene" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Gull Rock lighthouse on a stormy night">
+    <defs>
+      <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#070d24"/><stop offset=".55" stop-color="#16224d"/><stop offset="1" stop-color="#2b4a7d"/>
+      </linearGradient>
+      <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#123a56"/><stop offset="1" stop-color="#0a2036"/>
+      </linearGradient>
+      <linearGradient id="towerGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#e8d9b0"/><stop offset=".5" stop-color="#f6ead0"/><stop offset="1" stop-color="#cbb287"/>
+      </linearGradient>
+      <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="rgba(255,226,150,.75)"/><stop offset="1" stop-color="rgba(255,226,150,0)"/>
+      </linearGradient>
+      <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="rgba(255,243,196,.95)"/><stop offset=".4" stop-color="rgba(255,214,120,.45)"/><stop offset="1" stop-color="rgba(255,214,120,0)"/>
+      </radialGradient>
+      <radialGradient id="moonGlow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="rgba(235,240,255,.5)"/><stop offset="1" stop-color="rgba(235,240,255,0)"/>
+      </radialGradient>
+      <linearGradient id="roofGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3a3f4a"/><stop offset="1" stop-color="#22252d"/>
+      </linearGradient>
+      <linearGradient id="groundGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#22301f"/><stop offset="1" stop-color="#101a12"/>
+      </linearGradient>
+      <clipPath id="towerClip"><polygon points="845,640 975,640 940,205 880,205"/></clipPath>
+    </defs>
+
+    <!-- Sky -->
+    <rect x="0" y="0" width="1280" height="560" fill="url(#skyGrad)"/>
+    <g id="stars"></g>
+    <circle cx="1060" cy="100" r="86" fill="url(#moonGlow)"/>
+    <circle cx="1060" cy="100" r="40" fill="#e9edf7"/>
+    <circle cx="1046" cy="88" r="8" fill="#d3dae9"/><circle cx="1072" cy="112" r="6" fill="#d3dae9"/><circle cx="1066" cy="84" r="4" fill="#d3dae9"/>
+    <g class="cloud" fill="#1d2c55" opacity=".85">
+      <ellipse cx="300" cy="120" rx="120" ry="26"/><ellipse cx="360" cy="104" rx="90" ry="22"/><ellipse cx="240" cy="106" rx="70" ry="18"/>
+    </g>
+    <g class="cloud" fill="#22336a" opacity=".7" style="animation-duration:60s">
+      <ellipse cx="820" cy="70" rx="140" ry="22"/><ellipse cx="880" cy="56" rx="90" ry="18"/>
+    </g>
+
+    <!-- Sea -->
+    <rect x="0" y="520" width="1280" height="280" fill="url(#seaGrad)"/>
+    <g class="wave" fill="#1d4e63" opacity=".8"><path d="M0,560 Q80,544 160,560 T320,560 T480,560 T640,560 T800,560 T960,560 T1120,560 T1280,560 L1280,800 L0,800 Z"/></g>
+    <g class="wave" fill="#16405a" opacity=".9" style="animation-duration:6.5s"><path d="M0,600 Q100,584 200,600 T400,600 T600,600 T800,600 T1000,600 T1200,600 L1280,600 L1280,800 L0,800 Z"/></g>
+    <g class="wave" fill="#0f3350" style="animation-duration:7.5s"><path d="M0,650 Q120,634 240,650 T480,650 T720,650 T960,650 T1200,650 L1280,650 L1280,800 L0,800 Z"/></g>
+
+    <!-- Ship: the Maribel -->
+    <g id="ship">
+      <path d="M1030,600 L1150,600 L1120,626 L1060,626 Z" fill="#0c1226"/>
+      <rect x="1088" y="548" width="4" height="54" fill="#0c1226"/>
+      <path d="M1092,552 L1092,596 L1136,596 Z" fill="#233257"/>
+      <circle class="ship-light" cx="1090" cy="544" r="5"/>
+    </g>
+
+    <!-- Headland -->
+    <path d="M0,640 Q240,600 480,628 T900,622 T1280,636 L1280,800 L0,800 Z" fill="url(#groundGrad)"/>
+    <path d="M0,660 Q300,640 640,656 T1280,652 L1280,800 L0,800 Z" fill="#0d150e"/>
+
+    <!-- Lighthouse -->
+    <g>
+      <polygon points="845,640 975,640 940,205 880,205" fill="url(#towerGrad)"/>
+      <g clip-path="url(#towerClip)">
+        <rect x="840" y="470" width="140" height="52" fill="#a63d40"/>
+        <rect x="840" y="300" width="140" height="52" fill="#a63d40"/>
+      </g>
+      <polygon points="845,640 975,640 940,205 880,205" fill="none" stroke="#8a6f4d" stroke-width="2" opacity=".5"/>
+      <!-- gallery + lamp room -->
+      <rect x="868" y="196" width="84" height="12" fill="#23262e"/>
+      <rect x="878" y="132" width="64" height="64" fill="#1b2740"/>
+      <rect x="884" y="138" width="52" height="52" fill="#2c3550" stroke="#d9c49a" stroke-width="2"/>
+      <line x1="910" y1="138" x2="910" y2="190" stroke="#d9c49a" stroke-width="2"/>
+      <line x1="884" y1="164" x2="936" y2="164" stroke="#d9c49a" stroke-width="2"/>
+      <circle class="lamp-lens" cx="910" cy="158" r="12"/>
+      <rect id="lamp-wick" x="908" y="146" width="4" height="12" fill="#e8dcc0"/>
+      <rect id="lamp-oil" x="898" y="172" width="24" height="6" fill="#c98f2e"/>
+      <polygon points="874,132 946,132 910,102" fill="#23262e"/>
+      <circle cx="910" cy="100" r="5" fill="#e9b93b"/>
+      <!-- beam + glow, shown when lit -->
+      <g id="beam"><polygon points="910,158 1290,52 1290,268" fill="url(#beamGrad)"/></g>
+      <circle class="lamp-glow" cx="910" cy="158" r="120" fill="url(#lampGlow)"/>
+      <!-- tower door -->
+      <path d="M896,640 L896,596 Q910,584 924,596 L924,640 Z" fill="#4a3220" stroke="#2e1f12" stroke-width="2"/>
+      <circle cx="918" cy="618" r="3" fill="#e9b93b"/>
+    </g>
+
+    <!-- Cottage -->
+    <g>
+      <rect x="350" y="392" width="26" height="86" fill="#5a5f6b"/>
+      <rect x="344" y="384" width="38" height="12" fill="#3a3f4a"/>
+      <circle class="smoke" cx="363" cy="372" r="10" fill="#aab4c8" opacity=".5"/>
+      <circle class="smoke" cx="363" cy="372" r="13" fill="#aab4c8" style="animation-delay:1.6s"/>
+      <circle class="smoke" cx="363" cy="372" r="8" fill="#aab4c8" style="animation-delay:3.2s"/>
+      <rect x="96" y="478" width="300" height="164" fill="#6b6f7a" stroke="#4a4e58" stroke-width="2"/>
+      <path d="M84,482 L246,398 L408,482 Z" fill="url(#roofGrad)" stroke="#1d2027" stroke-width="2"/>
+      <path d="M96,478 L396,478" stroke="#4a4e58" stroke-width="2"/>
+      <line x1="150" y1="540" x2="390" y2="540" stroke="#565b66" stroke-width="2"/>
+      <line x1="150" y1="600" x2="390" y2="600" stroke="#565b66" stroke-width="2"/>
+      <!-- warm window -->
+      <rect x="140" y="508" width="62" height="66" fill="#ffca6a" stroke="#3a2c14" stroke-width="3"/>
+      <rect x="140" y="508" width="62" height="66" fill="url(#lampGlow)" opacity=".55"/>
+      <line x1="171" y1="508" x2="171" y2="574" stroke="#3a2c14" stroke-width="3"/>
+      <line x1="140" y1="541" x2="202" y2="541" stroke="#3a2c14" stroke-width="3"/>
+      <!-- door -->
+      <path d="M296,642 L296,566 Q322,548 348,566 L348,642 Z" fill="#4a3220" stroke="#2e1f12" stroke-width="2"/>
+      <circle cx="340" cy="606" r="3.5" fill="#e9b93b"/>
+      <!-- key hook beside the door -->
+      <path d="M372,522 q10,2 8,12" fill="none" stroke="#c98f2e" stroke-width="4" stroke-linecap="round"/>
+      <g id="hook-key">
+        <circle cx="380" cy="540" r="7" fill="none" stroke="#e9b93b" stroke-width="3.5"/>
+        <rect x="378" y="546" width="4" height="18" fill="#e9b93b"/>
+        <rect x="378" y="558" width="9" height="4" fill="#e9b93b"/>
+        <rect x="378" y="566" width="7" height="4" fill="#e9b93b"/>
+      </g>
+    </g>
+
+    <!-- Path -->
+    <path d="M322,642 Q480,668 620,652 T880,646" fill="none" stroke="#c9b48a" stroke-width="10" stroke-dasharray="16 12" opacity=".55"/>
+
+    <!-- Sea chest -->
+    <g>
+      <ellipse id="chest-glow" cx="505" cy="566" rx="58" ry="26" fill="url(#lampGlow)"/>
+      <rect x="450" y="570" width="110" height="52" rx="6" fill="#6b4a2f" stroke="#3a2716" stroke-width="2"/>
+      <line x1="450" y1="594" x2="560" y2="594" stroke="#3a2716" stroke-width="2"/>
+      <rect x="470" y="570" width="8" height="52" fill="#3a2716" opacity=".6"/>
+      <rect x="532" y="570" width="8" height="52" fill="#3a2716" opacity=".6"/>
+      <g id="chest-lid">
+        <path d="M450,570 L450,558 Q505,536 560,558 L560,570 Z" fill="#7d5636" stroke="#3a2716" stroke-width="2"/>
+        <rect x="498" y="558" width="14" height="14" rx="3" fill="#c98f2e" stroke="#3a2716" stroke-width="1.5"/>
+      </g>
+      <g id="chest-wick">
+        <rect x="486" y="556" width="34" height="12" rx="6" fill="#efe6cc" stroke="#b9a77e" stroke-width="1.5"/>
+        <rect x="494" y="556" width="4" height="12" fill="#b9a77e"/>
+      </g>
+    </g>
+
+    <!-- Wren, the keeper -->
+    <g id="wren">
+      <ellipse cx="600" cy="644" rx="34" ry="8" fill="rgba(0,0,0,.4)"/>
+      <rect x="584" y="628" width="12" height="14" rx="3" fill="#1d2027"/>
+      <rect x="604" y="628" width="12" height="14" rx="3" fill="#1d2027"/>
+      <path d="M582,640 L578,566 Q600,552 622,566 L618,640 Z" fill="#e9b93b" stroke="#a8842a" stroke-width="2"/>
+      <path d="M582,576 Q566,596 556,610" fill="none" stroke="#e9b93b" stroke-width="9" stroke-linecap="round"/>
+      <path d="M618,576 Q634,592 644,600" fill="none" stroke="#e9b93b" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="600" cy="540" r="17" fill="#e9b93b"/>
+      <circle cx="600" cy="542" r="12" fill="#e8c39a"/>
+      <path d="M584,538 Q600,516 616,538 Q600,528 584,538 Z" fill="#e9b93b"/>
+      <circle cx="595" cy="541" r="1.8" fill="#26221c"/><circle cx="605" cy="541" r="1.8" fill="#26221c"/>
+      <path d="M596,549 Q600,552 604,549" fill="none" stroke="#7a4a28" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- hand lantern -->
+      <rect x="640" y="596" width="16" height="22" rx="3" fill="#2c3550" stroke="#c98f2e" stroke-width="2"/>
+      <rect x="644" y="602" width="8" height="10" fill="#ffca6a"/>
+      <circle cx="648" cy="607" r="16" fill="url(#lampGlow)" opacity=".8"/>
+    </g>
+
+    <!-- Rain -->
+    <g id="rain"></g>
+
+    <!-- Hotspots -->
+    <g class="hotspot" data-hotspot="lamp" tabindex="0" role="button" aria-label="The Great Lamp">
+      <circle class="ring" cx="910" cy="158" r="40"/>
+      <g class="tag"><rect x="838" y="82" width="144" height="28" rx="14"/><text x="910" y="101" text-anchor="middle">The Great Lamp</text></g>
+    </g>
+    <g class="hotspot" data-hotspot="chest" tabindex="0" role="button" aria-label="Old Sea Chest">
+      <circle class="ring" cx="505" cy="582" r="42"/>
+      <g class="tag"><rect x="433" y="510" width="144" height="28" rx="14"/><text x="505" y="529" text-anchor="middle">Old Sea Chest</text></g>
+    </g>
+    <g class="hotspot" data-hotspot="hook" tabindex="0" role="button" aria-label="Brass Key Hook">
+      <circle class="ring" cx="380" cy="548" r="34"/>
+      <g class="tag"><rect x="308" y="478" width="144" height="28" rx="14"/><text x="380" y="497" text-anchor="middle">Brass Key Hook</text></g>
+    </g>
+  </svg>
+
+  <!-- Top bar -->
+  <div id="topbar" class="overlay">
+    <div>
+      <h1>THE LAST LIGHTHOUSE</h1>
+      <p>Gull Rock · one stormy night — click the glowing spots · keys 1–3 · R restart · M sound</p>
+    </div>
+    <div id="top-right">
+      <span id="stats">Clicks <span id="steps">0</span> · <span id="clock">0:00</span></span>
+      <button class="tbtn" id="mute-btn" aria-pressed="false">🔊 Sound</button>
+      <button class="tbtn" id="restart-btn">↺ Restart</button>
+    </div>
+  </div>
+
+  <!-- Dialogue -->
+  <div id="dialogue" class="overlay">
+    <div id="portrait" aria-hidden="true">
+      <svg viewBox="0 0 52 52" width="52" height="52"><rect width="52" height="52" fill="#16224d"/><circle cx="26" cy="28" r="14" fill="#e9b93b"/><circle cx="26" cy="30" r="10" fill="#e8c39a"/><path d="M13,27 Q26,8 39,27 Q26,19 13,27 Z" fill="#e9b93b"/><circle cx="22" cy="29" r="1.6" fill="#26221c"/><circle cx="30" cy="29" r="1.6" fill="#26221c"/></svg>
+    </div>
+    <div>
+      <p id="dialogue-name">WREN · KEEPER OF GULL ROCK</p>
+      <p id="dialogue-line"></p>
+    </div>
+  </div>
+
+  <!-- Inventory -->
+  <div id="inventory" class="overlay">
+    <span class="inv-label">INVENTORY</span>
+    <div class="slot have" id="inv-oil" data-item="oil">
+      <svg viewBox="0 0 26 26"><path d="M6,10 h9 v11 a2,2 0 0 1 -2,2 H8 a2,2 0 0 1 -2,-2 Z" fill="#c98f2e" stroke="#7a5a1c" stroke-width="1.5"/><path d="M15,12 L21,6" stroke="#c98f2e" stroke-width="2.5" stroke-linecap="round"/><rect x="8" y="6" width="5" height="4" fill="#7a5a1c"/></svg>
+      <span>Oil Can</span>
+    </div>
+    <div class="slot have" id="inv-matches" data-item="matches">
+      <svg viewBox="0 0 26 26"><rect x="4" y="8" width="18" height="11" rx="2" fill="#a63d40" stroke="#6e282a" stroke-width="1.5"/><rect x="4" y="8" width="18" height="4" fill="#7d2f31"/><line x1="9" y1="19" x2="7" y2="24" stroke="#e8dcc0" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="19" x2="14" y2="24" stroke="#e8dcc0" stroke-width="2" stroke-linecap="round"/><line x1="19" y1="19" x2="21" y2="24" stroke="#e8dcc0" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>Box of Matches</span>
+    </div>
+    <div class="slot" id="inv-key" data-item="key">
+      <svg viewBox="0 0 26 26"><circle cx="9" cy="9" r="5" fill="none" stroke="#e9b93b" stroke-width="2.5"/><rect x="12" y="12" width="3" height="10" fill="#e9b93b"/><rect x="12" y="18" width="7" height="2.6" fill="#e9b93b"/><rect x="12" y="22" width="5" height="2.6" fill="#e9b93b"/></svg>
+      <span class="empty">···</span><span>Brass Key</span>
+    </div>
+    <div class="slot" id="inv-wick" data-item="wick">
+      <svg viewBox="0 0 26 26"><rect x="4" y="9" width="18" height="9" rx="4.5" fill="#efe6cc" stroke="#b9a77e" stroke-width="1.5"/><rect x="9" y="9" width="2.5" height="9" fill="#b9a77e"/></svg>
+      <span class="empty">···</span><span>Spare Wick</span>
+    </div>
+  </div>
+
+  <!-- Win banner -->
+  <div id="win-banner">
+    <div id="win-card">
+      <h2>THE MARIBEL IS SAFE</h2>
+      <p>The beam turns over Gull Rock, and the ship slips past the rocks into open water.</p>
+      <p id="win-stats"></p>
+      <button id="play-again-btn">Play again</button>
+    </div>
+  </div>
+</div>
+
+<script src="./src/state.js"></script>
+<script src="./src/audio.js"></script>
+<script src="./src/shots.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>
