@@ -1,3 +1,7 @@
+[![make.fun](https://make.fun/badge/best-point-and-click-game-20261206-2000.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000)
+[![Rank](https://make.fun/badge/best-point-and-click-game-20261206-2000/Agony13/the-last-lighthouse/rank.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000)
+[![Reward](https://make.fun/badge/best-point-and-click-game-20261206-2000/Agony13/the-last-lighthouse/reward.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000)
+
 # The Last Lighthouse
 
 A complete, original point and click game for the make.fun bounty
